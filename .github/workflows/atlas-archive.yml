@@ -1,0 +1,44 @@
+name: Archive Hespress for ATLAS
+
+on:
+  workflow_run:
+    workflows:
+      - Bot Hespress Veille AR
+    types:
+      - completed
+    branches:
+      - main
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  archive:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout latest repository state
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Export digest buffer to permanent ATLAS archive
+        run: python scripts/export_atlas.py
+
+      - name: Commit archive only
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add atlas_articles_ar.json
+          if ! git diff --staged --quiet; then
+            git commit -m "Archive Hespress articles for ATLAS"
+            git push
+          else
+            echo "Aucun changement dans l'archive ATLAS."
+          fi
