@@ -62,6 +62,7 @@ def main():
             "resume": item.get("resume", ""),
             "url": url,
             "date_published": item.get("date_published") or item.get("published_at") or item.get("date"),
+            "date_published_source": item.get("date_published_source"),
         }
         previous = by_url.get(url)
         if previous:
@@ -108,6 +109,8 @@ def main():
                 published = None
             if published:
                 target["date_published"] = published
+                target["date_published_source"] = "hespress_article_page"
+                target["date_lookup_method"] = "automated_html_or_publisher_api"
                 recovered_count += 1
 
     result = sorted(
