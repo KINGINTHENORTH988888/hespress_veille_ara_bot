@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "articles_du_jour_ar.json"
 DEST = ROOT / "atlas_articles_ar.json"
 MAX_ITEMS = 5000
+DATE_LOOKUP_VERSION = "2"
 
 
 def read_json(path, default):
@@ -81,7 +82,8 @@ def main():
         if item.get("date_published"):
             continue
         attempted = item.get("date_lookup_attempted_at")
-        if attempted:
+        same_extractor = item.get("date_lookup_version") == DATE_LOOKUP_VERSION
+        if attempted and same_extractor:
             try:
                 attempted_at = datetime.fromisoformat(attempted.replace("Z", "+00:00"))
                 if attempted_at > retry_before:
@@ -97,6 +99,7 @@ def main():
         for future in as_completed(futures):
             target = futures[future]
             target["date_lookup_attempted_at"] = exported_at
+            target["date_lookup_version"] = DATE_LOOKUP_VERSION
             try:
                 published = future.result()
             except Exception:
