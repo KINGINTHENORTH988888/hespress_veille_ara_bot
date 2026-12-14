@@ -3,7 +3,7 @@ import json
 import re
 from datetime import datetime
 from email.utils import parsedate_to_datetime
-from html.parser import HTMLParser
+from bs4 import BeautifulSoup
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
@@ -96,82 +96,60 @@ def _jsonld_dates(node):
     return found
 
 
-class _ArticleDateParser(HTMLParser):
-    DATE_HINTS = ("date", "time", "publish", "posted", "entry-date")
-
-    def __init__(self):
-        super().__init__(convert_charrefs=True)
-        self.meta_dates = []
-        self.time_dates = []
-        self.visible_dates = []
-        self.jsonld = []
-        self._in_jsonld = False
-        self._script_parts = []
-        self._date_stack = []
-
-    def handle_starttag(self, tag, attrs):
-        attrs = {key.lower(): value for key, value in attrs if key}
-        classes = " ".join(attrs.get("class", "").split()).lower()
-        identity = (attrs.get("id") or "").lower()
-        itemprop = (attrs.get("itemprop") or "").lower()
-        if tag.lower() == "meta":
-            key = (attrs.get("property") or attrs.get("name") or itemprop or "").lower()
-            if key in META_KEYS and attrs.get("content"):
-                self.meta_dates.append(attrs["content"])
-        if tag.lower() == "time" or itemprop == "datepublished":
-            if attrs.get("datetime"):
-                self.time_dates.append(attrs["datetime"])
-        is_date_element = (
-            tag.lower() == "time" or itemprop == "datepublished"
-            or any(hint in classes for hint in self.DATE_HINTS)
-            or any(hint in identity for hint in self.DATE_HINTS)
-        )
-        self._date_stack.append((tag.lower(), is_date_element or (self._date_stack[-1][1] if self._date_stack else False)))
-        if tag.lower() == "script" and "ld+json" in (attrs.get("type") or "").lower():
-            self._in_jsonld = True
-            self._script_parts = []
-
-    def handle_data(self, data):
-        if self._in_jsonld:
-            self._script_parts.append(data)
-        if self._date_stack and self._date_stack[-1][1]:
-            self.visible_dates.append(data)
-
-    def handle_endtag(self, tag):
-        if tag.lower() == "script" and self._in_jsonld:
-            self.jsonld.append("".join(self._script_parts))
-            self._script_parts = []
-            self._in_jsonld = False
-        for index in range(len(self._date_stack) - 1, -1, -1):
-            if self._date_stack[index][0] == tag.lower():
-                del self._date_stack[index:]
-                break
-
-
 def extract_published_at_from_html(raw_html):
-    parser = _ArticleDateParser()
-    parser.feed(raw_html or "")
-    # Prefer machine-readable publisher metadata over visible date labels.
-    for candidate in parser.meta_dates:
-        value = _clean_date(candidate)
-        if value:
-            return value
-    for script in parser.jsonld:
+    """Extract publisher dates while avoiding modified dates and article-body dates."""
+    soup = BeautifulSoup(raw_html or "", "html.parser")
+
+    # Explicit publication metadata only; modified timestamps are intentionally ignored.
+    meta_selectors = [
+        'meta[property="article:published_time"]',
+        'meta[property="og:published_time"]',
+        'meta[itemprop="datePublished"]',
+        'meta[name="datePublished"]',
+        'meta[name="pubdate"]',
+        'meta[name="publishdate"]',
+    ]
+    for selector in meta_selectors:
+        for node in soup.select(selector):
+            value = _clean_date(node.get("content") or node.get("datetime"))
+            if value:
+                return value
+
+    # JSON-LD datePublished, including @graph and nested objects.
+    for script in soup.select('script[type="application/ld+json"]'):
         try:
-            for candidate in _jsonld_dates(json.loads(script)):
+            payload = json.loads(script.string or script.get_text())
+        except (json.JSONDecodeError, TypeError):
+            continue
+        for candidate in _jsonld_dates(payload):
+            value = _clean_date(candidate)
+            if value:
+                return value
+
+    # Semantic publication date elements.
+    for selector in ('time[datetime]', '[itemprop="datePublished"][datetime]'):
+        for node in soup.select(selector):
+            value = _clean_date(node.get("datetime"))
+            if value:
+                return value
+
+    # Visible date labels: deliberately narrow selectors, not arbitrary page text.
+    visible_selectors = [
+        ".post-date", ".article-date", ".entry-date", ".publication-date",
+        ".published-date", ".date-publication", ".post-meta time",
+        ".article-meta time", ".article-info time", "[class*='publish-date']",
+        "[class*='post-date']", "[class*='article-date']",
+        "[itemprop='datePublished']",
+    ]
+    seen = set()
+    for selector in visible_selectors:
+        for node in soup.select(selector):
+            candidate = node.get_text(" ", strip=True)
+            if candidate and candidate not in seen:
+                seen.add(candidate)
                 value = _clean_date(candidate)
                 if value:
                     return value
-        except (json.JSONDecodeError, TypeError):
-            continue
-    for candidate in parser.time_dates:
-        value = _clean_date(candidate)
-        if value:
-            return value
-    for candidate in parser.visible_dates:
-        value = _clean_date(candidate)
-        if value:
-            return value
     return None
 
 
