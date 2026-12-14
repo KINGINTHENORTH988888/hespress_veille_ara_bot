@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import urljoin
 import requests
 from bs4 import BeautifulSoup
+from article_dates import extract_published_at
 
 URL = "https://www.hespress.com/"
 HISTORY_FILE = "historique_hespress_ar.txt"
@@ -396,6 +397,9 @@ def run_realtime() -> None:
         if not axe:
             continue
 
+        # Publication date comes from the publisher page, never from crawl/archive time.
+        date_published = extract_published_at(url)
+
         raw_resume = art["resume"]
         if not raw_resume:
             raw_resume = fetch_article_summary_from_page(url, art["titre"])
@@ -431,6 +435,7 @@ def run_realtime() -> None:
                 "titre": titre_clean,
                 "resume": resume_clean,
                 "url": url,
+                "date_published": date_published,
             })
 
     if new_urls:
