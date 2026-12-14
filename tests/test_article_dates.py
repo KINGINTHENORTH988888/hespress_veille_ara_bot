@@ -48,6 +48,33 @@ class ArticleDateExtractionTests(unittest.TestCase):
         html = '<meta name="description" content="خبر صحفي">'
         self.assertIsNone(extract_published_at_from_html(html))
 
+    def test_json_ld_graph_publication_date(self):
+        html = '''<script type="application/ld+json">
+        {"@graph":[{"@type":"NewsArticle","datePublished":"2026-12-11T09:00:00+01:00"}]}
+        </script>'''
+        self.assertEqual(
+            extract_published_at_from_html(html),
+            "2026-12-11T09:00:00+01:00",
+        )
+
+    def test_modified_time_is_not_used_as_publication_date(self):
+        html = '<meta property="article:modified_time" content="2026-12-14T12:00:00Z">'
+        self.assertIsNone(extract_published_at_from_html(html))
+
+    def test_visible_article_date_class(self):
+        html = '<span class="article-date">12 دجنبر 2026 - 08:45</span>'
+        self.assertEqual(
+            extract_published_at_from_html(html),
+            "2026-12-12T08:45:00",
+        )
+
+    def test_visible_arabic_time_without_datetime(self):
+        html = '<time>١٤ ديسمبر ٢٠٢٦</time>'
+        self.assertEqual(
+            extract_published_at_from_html(html),
+            "2026-12-14T00:00:00",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
