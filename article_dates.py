@@ -139,7 +139,7 @@ def extract_published_at_from_html(raw_html):
         ".published-date", ".date-publication", ".post-meta time",
         ".article-meta time", ".article-info time", "[class*='publish-date']",
         "[class*='post-date']", "[class*='article-date']",
-        "[itemprop='datePublished']",
+        "[itemprop='datePublished']", "time",
     ]
     seen = set()
     for selector in visible_selectors:
