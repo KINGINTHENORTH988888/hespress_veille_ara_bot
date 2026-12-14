@@ -19,7 +19,7 @@ META_KEYS = {
 def _clean_date(value):
     if not value:
         return None
-    value = re.sub(r"\\s+", " ", str(value).strip())
+    value = re.sub(r"\s+", " ", str(value).strip())
     if not value:
         return None
     try:
@@ -29,7 +29,7 @@ def _clean_date(value):
     try:
         return parsedate_to_datetime(value).isoformat()
     except (TypeError, ValueError, OverflowError):
-        return value if re.match(r"^\\d{4}-\\d{2}-\\d{2}", value) else None
+        return value if re.match(r"^\d{4}-\d{2}-\d{2}", value) else None
 
 
 def _jsonld_dates(node):
