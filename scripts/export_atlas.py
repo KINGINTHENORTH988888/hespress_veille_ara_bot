@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "articles_du_jour_ar.json"
 DEST = ROOT / "atlas_articles_ar.json"
 MAX_ITEMS = 5000
-DATE_LOOKUP_VERSION = "2"
+DATE_LOOKUP_VERSION = "3"
 
 
 def read_json(path, default):
@@ -91,9 +91,11 @@ def main():
             except ValueError:
                 pass
         missing.append(item)
-        if len(missing) >= 30:
+        if len(missing) >= 60:
             break
 
+    attempted_count = len(missing)
+    recovered_count = 0
     with ThreadPoolExecutor(max_workers=8) as pool:
         futures = {pool.submit(extract_published_at, item["url"]): item for item in missing}
         for future in as_completed(futures):
@@ -106,6 +108,7 @@ def main():
                 published = None
             if published:
                 target["date_published"] = published
+                recovered_count += 1
 
     result = sorted(
         by_url.values(),
@@ -117,7 +120,12 @@ def main():
         json.dumps(result, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
-    print(f"ATLAS archive: {added} nouvel(aux) article(s), {len(result)} au total.")
+    dated_count = sum(1 for item in result if item.get("date_published"))
+    print(
+        f"ATLAS archive: {added} nouvel(aux) article(s), {len(result)} au total; "
+        f"{attempted_count} tentatives, {recovered_count} date(s) récupérée(s) "
+        f"pendant ce passage; {dated_count} articles datés au total."
+    )
 
 
 if __name__ == "__main__":
