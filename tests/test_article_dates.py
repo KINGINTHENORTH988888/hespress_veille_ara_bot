@@ -24,6 +24,26 @@ class ArticleDateExtractionTests(unittest.TestCase):
         html = '<time datetime="2026-12-08">8 ديسمبر 2026</time>'
         self.assertEqual(extract_published_at_from_html(html), "2026-12-08T00:00:00")
 
+    def test_arabic_visible_date(self):
+        html = '<div class="post-date">14 دجنبر 2026 - 12:30</div>'
+        self.assertEqual(
+            extract_published_at_from_html(html),
+            "2026-12-14T12:30:00",
+        )
+
+    def test_arabic_digits_and_month_alias(self):
+        html = '<time>١٤ ديسمبر ٢٠٢٦</time>'
+        self.assertEqual(
+            extract_published_at_from_html(html),
+            "2026-12-14T00:00:00",
+        )
+
+    def test_date_created_is_not_mistaken_for_publication_date(self):
+        html = '''<script type="application/ld+json">
+        {"@type":"NewsArticle","dateCreated":"2026-12-09T11:15:00Z"}
+        </script>'''
+        self.assertIsNone(extract_published_at_from_html(html))
+
     def test_no_publication_date_returns_none(self):
         html = '<meta name="description" content="خبر صحفي">'
         self.assertIsNone(extract_published_at_from_html(html))
