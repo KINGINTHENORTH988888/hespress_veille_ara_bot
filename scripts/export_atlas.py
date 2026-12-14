@@ -5,7 +5,7 @@ This script is intentionally separate from hespress_ar_bot.py. It only reads
 articles_du_jour_ar.json and writes atlas_articles_ar.json.
 """
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -75,16 +75,34 @@ def main():
 
     # Backfill older archive entries in small batches. This recovers publisher dates
     # without ever treating archived_at (crawl time) as the publication date.
-    missing = [item for item in by_url.values() if not item.get("date_published")][:30]
+    retry_before = datetime.now(timezone.utc) - timedelta(days=7)
+    missing = []
+    for item in by_url.values():
+        if item.get("date_published"):
+            continue
+        attempted = item.get("date_lookup_attempted_at")
+        if attempted:
+            try:
+                attempted_at = datetime.fromisoformat(attempted.replace("Z", "+00:00"))
+                if attempted_at > retry_before:
+                    continue
+            except ValueError:
+                pass
+        missing.append(item)
+        if len(missing) >= 30:
+            break
+
     with ThreadPoolExecutor(max_workers=8) as pool:
         futures = {pool.submit(extract_published_at, item["url"]): item for item in missing}
         for future in as_completed(futures):
+            target = futures[future]
+            target["date_lookup_attempted_at"] = exported_at
             try:
                 published = future.result()
             except Exception:
                 published = None
             if published:
-                futures[future]["date_published"] = published
+                target["date_published"] = published
 
     result = sorted(
         by_url.values(),
