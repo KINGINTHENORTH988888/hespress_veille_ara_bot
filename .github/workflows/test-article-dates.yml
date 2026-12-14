@@ -1,0 +1,31 @@
+name: Test Hespress article dates
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "article_dates.py"
+      - "tests/**"
+      - ".github/workflows/test-article-dates.yml"
+  pull_request:
+    paths:
+      - "article_dates.py"
+      - "tests/**"
+      - ".github/workflows/test-article-dates.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run article date extraction tests
+        run: python -m unittest discover -s tests -v
