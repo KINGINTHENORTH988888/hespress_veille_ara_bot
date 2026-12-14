@@ -36,6 +36,9 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Install runtime dependencies
+        run: pip install requests beautifulsoup4
+
       - name: Test publication date extraction
         run: python -m unittest discover -s tests -v
 
