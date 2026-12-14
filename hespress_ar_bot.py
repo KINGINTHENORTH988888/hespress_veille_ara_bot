@@ -436,6 +436,7 @@ def run_realtime() -> None:
                 "resume": resume_clean,
                 "url": url,
                 "date_published": date_published,
+                "date_published_source": "hespress_article_page" if date_published else None,
             })
 
     if new_urls:
