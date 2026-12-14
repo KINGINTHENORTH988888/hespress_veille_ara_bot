@@ -7,6 +7,9 @@ articles_du_jour_ar.json and writes atlas_articles_ar.json.
 import json
 from datetime import datetime, timezone
 from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor, as_completed
+
+from article_dates import extract_published_at
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "articles_du_jour_ar.json"
@@ -55,6 +58,7 @@ def main():
             "titre": item.get("titre", ""),
             "resume": item.get("resume", ""),
             "url": url,
+            "date_published": item.get("date_published") or item.get("published_at") or item.get("date"),
         }
         previous = by_url.get(url)
         if previous:
@@ -66,6 +70,19 @@ def main():
             normalized["archived_at"] = exported_at
             by_url[url] = normalized
             added += 1
+
+    # Backfill older archive entries in small batches. This recovers publisher dates
+    # without ever treating archived_at (crawl time) as the publication date.
+    missing = [item for item in by_url.values() if not item.get("date_published")][:30]
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        futures = {pool.submit(extract_published_at, item["url"]): item for item in missing}
+        for future in as_completed(futures):
+            try:
+                published = future.result()
+            except Exception:
+                published = None
+            if published:
+                futures[future]["date_published"] = published
 
     result = sorted(
         by_url.values(),
