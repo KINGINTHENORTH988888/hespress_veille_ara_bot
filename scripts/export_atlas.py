@@ -62,7 +62,8 @@ def main():
             "resume": item.get("resume", ""),
             "url": url,
             "date_published": item.get("date_published") or item.get("published_at") or item.get("date"),
-            "date_published_source": item.get("date_published_source"),
+            "date_published_source": item.get("date_published_source") or ("hespress_article_page" if item.get("date_published") and item.get("date_lookup_attempted_at") else None),
+            "date_lookup_method": item.get("date_lookup_method") or ("automated_html_or_publisher_api" if item.get("date_published") and item.get("date_lookup_attempted_at") else None),
         }
         previous = by_url.get(url)
         if previous:
