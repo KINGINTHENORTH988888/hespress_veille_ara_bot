@@ -28,6 +28,9 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Install date extraction dependencies
+        run: pip install requests beautifulsoup4
+
       - name: Export digest buffer to permanent ATLAS archive
         run: python scripts/export_atlas.py
 
