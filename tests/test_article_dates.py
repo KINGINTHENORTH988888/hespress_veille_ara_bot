@@ -78,3 +78,48 @@ class ArticleDateExtractionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ArticleTitleExtractionTests(unittest.TestCase):
+    def test_prefers_article_h1_over_body_text(self):
+        from article_dates import extract_article_title_from_html
+
+        html = """
+        <article>
+          <h1>عنوان المقال الصحيح</h1>
+          <p>هذا نص طويل من متن المقال وليس عنوانا له.</p>
+        </article>
+        """
+        self.assertEqual(extract_article_title_from_html(html), "عنوان المقال الصحيح")
+
+    def test_uses_open_graph_title_when_h1_missing(self):
+        from article_dates import extract_article_title_from_html
+
+        html = '<meta property="og:title" content="عنوان من بيانات الناشر">'
+        self.assertEqual(
+            extract_article_title_from_html(html),
+            "عنوان من بيانات الناشر",
+        )
+
+    def test_uses_json_ld_headline_as_last_fallback(self):
+        from article_dates import extract_article_title_from_html
+
+        html = '<script type="application/ld+json">{"@type":"NewsArticle","headline":"عنوان من البيانات المنظمة"}</script>'
+        self.assertEqual(
+            extract_article_title_from_html(html),
+            "عنوان من البيانات المنظمة",
+        )
+
+    def test_detects_body_excerpt_copied_into_title(self):
+        from article_dates import is_suspicious_article_title
+
+        title = "أ" * 220
+        summary = title + " وبقية نص الخبر"
+        self.assertTrue(is_suspicious_article_title(title, summary))
+
+    def test_does_not_flag_normal_short_headline(self):
+        from article_dates import is_suspicious_article_title
+
+        self.assertFalse(
+            is_suspicious_article_title("عنوان صحفي قصير", "ملخص مختلف للمقال")
+        )
