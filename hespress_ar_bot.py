@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import urljoin
 import requests
 from bs4 import BeautifulSoup
-from article_dates import extract_published_at
+from article_dates import extract_article_title, extract_published_at, is_suspicious_article_title
 
 URL = "https://www.hespress.com/"
 HISTORY_FILE = "historique_hespress_ar.txt"
@@ -397,17 +397,27 @@ def run_realtime() -> None:
         if not axe:
             continue
 
+        # Recover the publisher's real headline when the listing scraper copied
+        # a long body excerpt into the title field. Never publish a known-bad title.
+        article_title = art["titre"]
+        raw_resume = art["resume"]
+        if is_suspicious_article_title(article_title, raw_resume):
+            official_title = extract_article_title(url)
+            if not official_title:
+                print(f"Titre officiel indisponible, article ignoré: {url}")
+                continue
+            article_title = official_title
+
         # Publication date comes from the publisher page, never from crawl/archive time.
         date_published = extract_published_at(url)
 
-        raw_resume = art["resume"]
         if not raw_resume:
-            raw_resume = fetch_article_summary_from_page(url, art["titre"])
+            raw_resume = fetch_article_summary_from_page(url, article_title)
             # Vérification supplémentaire avec le résumé complet de l'article
-            if raw_resume and is_excluded_topic(normalize_ar(f"{art['titre']} {raw_resume}")):
+            if raw_resume and is_excluded_topic(normalize_ar(f"{article_title} {raw_resume}")):
                 continue
 
-        titre_clean = art["titre"][:220]
+        titre_clean = article_title[:220]
         resume_clean = (
             (raw_resume[:320] + "...")
             if len(raw_resume) > 320
