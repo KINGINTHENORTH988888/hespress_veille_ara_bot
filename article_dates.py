@@ -231,6 +231,14 @@ def is_suspicious_article_title(title, summary):
     return len(title) >= 200 and bool(summary) and summary.startswith(title[:100])
 
 
+
+def should_preserve_official_title(existing_title_source, incoming_title, incoming_summary):
+    """Avoid replacing a repaired publisher headline with a stale listing excerpt."""
+    return bool(existing_title_source) and is_suspicious_article_title(
+        incoming_title, incoming_summary
+    )
+
+
 def extract_article_title(url, timeout=10):
     """Fetch the official Hespress headline for a known Hespress article URL."""
     parsed = urlparse(url)
