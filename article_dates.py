@@ -184,7 +184,7 @@ def extract_article_title_from_html(raw_html):
         "h1.article-title", "h1",
     ):
         for node in soup.select(selector):
-            title = re.sub(r"\\s+", " ", node.get_text(" ", strip=True)).strip()
+            title = re.sub(r"\s+", " ", node.get_text(" ", strip=True)).strip()
             if len(title) >= 8:
                 return title
 
@@ -196,7 +196,7 @@ def extract_article_title_from_html(raw_html):
     ):
         node = soup.select_one(selector)
         if node and node.get("content"):
-            title = re.sub(r"\\s+", " ", node["content"]).strip()
+            title = re.sub(r"\s+", " ", node["content"]).strip()
             if len(title) >= 8:
                 return title
 
@@ -218,7 +218,7 @@ def extract_article_title_from_html(raw_html):
         except (json.JSONDecodeError, TypeError):
             continue
         for candidate in headlines(payload):
-            title = re.sub(r"\\s+", " ", str(candidate)).strip()
+            title = re.sub(r"\s+", " ", str(candidate)).strip()
             if len(title) >= 8:
                 return title
     return None
@@ -226,8 +226,8 @@ def extract_article_title_from_html(raw_html):
 
 def is_suspicious_article_title(title, summary):
     """Detect long listing excerpts copied into the title field."""
-    title = re.sub(r"\\s+", " ", str(title or "")).strip()
-    summary = re.sub(r"\\s+", " ", str(summary or "")).strip()
+    title = re.sub(r"\s+", " ", str(title or "")).strip()
+    summary = re.sub(r"\s+", " ", str(summary or "")).strip()
     return len(title) >= 200 and bool(summary) and summary.startswith(title[:100])
 
 
