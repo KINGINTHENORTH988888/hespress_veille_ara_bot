@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from article_dates import extract_article_title, extract_published_at, is_suspicious_article_title
+from article_dates import extract_article_title, extract_published_at, is_suspicious_article_title, should_preserve_official_title
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "articles_du_jour_ar.json"
@@ -70,8 +70,13 @@ def main():
         if previous:
             previous["archived_at"] = previous.get("archived_at", exported_at)
             for key, value in normalized.items():
-                if value:
-                    previous[key] = value
+                if not value:
+                    continue
+                if key == "titre" and should_preserve_official_title(
+                    previous.get("title_source"), value, normalized.get("resume")
+                ):
+                    continue
+                previous[key] = value
         else:
             normalized["archived_at"] = exported_at
             by_url[url] = normalized
