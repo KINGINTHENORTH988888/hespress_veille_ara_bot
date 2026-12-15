@@ -11,13 +11,14 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from article_dates import extract_published_at
+from article_dates import extract_article_title, extract_published_at, is_suspicious_article_title
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "articles_du_jour_ar.json"
 DEST = ROOT / "atlas_articles_ar.json"
 MAX_ITEMS = 5000
 DATE_LOOKUP_VERSION = "3"
+TITLE_LOOKUP_VERSION = "1"
 
 
 def read_json(path, default):
@@ -76,6 +77,45 @@ def main():
             by_url[url] = normalized
             added += 1
 
+    # Repair old listing excerpts that were mistakenly stored as article titles.
+    title_retry_before = datetime.now(timezone.utc) - timedelta(days=7)
+    title_candidates = []
+    for item in by_url.values():
+        if not is_suspicious_article_title(item.get("titre"), item.get("resume")):
+            continue
+        attempted = item.get("title_lookup_attempted_at")
+        same_extractor = item.get("title_lookup_version") == TITLE_LOOKUP_VERSION
+        if attempted and same_extractor:
+            try:
+                attempted_at = datetime.fromisoformat(attempted.replace("Z", "+00:00"))
+                if attempted_at > title_retry_before:
+                    continue
+            except ValueError:
+                pass
+        title_candidates.append(item)
+        if len(title_candidates) >= 60:
+            break
+
+    title_attempted_count = len(title_candidates)
+    title_repaired_count = 0
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        futures = {
+            pool.submit(extract_article_title, item["url"]): item
+            for item in title_candidates
+        }
+        for future in as_completed(futures):
+            target = futures[future]
+            target["title_lookup_attempted_at"] = exported_at
+            target["title_lookup_version"] = TITLE_LOOKUP_VERSION
+            try:
+                official_title = future.result()
+            except Exception:
+                official_title = None
+            if official_title and len(official_title) >= 8:
+                target["titre"] = official_title
+                target["title_source"] = "hespress_article_h1_or_metadata"
+                title_repaired_count += 1
+
     # Backfill older archive entries in small batches. This recovers publisher dates
     # without ever treating archived_at (crawl time) as the publication date.
     retry_before = datetime.now(timezone.utc) - timedelta(days=7)
@@ -127,6 +167,7 @@ def main():
     dated_count = sum(1 for item in result if item.get("date_published"))
     print(
         f"ATLAS archive: {added} nouvel(aux) article(s), {len(result)} au total; "
+        f"{title_repaired_count}/{title_attempted_count} titre(s) réparé(s); "
         f"{attempted_count} tentatives, {recovered_count} date(s) récupérée(s) "
         f"pendant ce passage; {dated_count} articles datés au total."
     )
