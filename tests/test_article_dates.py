@@ -121,5 +121,23 @@ class ArticleTitleExtractionTests(unittest.TestCase):
         self.assertFalse(
             is_suspicious_article_title("عنوان صحفي قصير", "ملخص مختلف للمقال")
         )
+    def test_preserves_repaired_title_against_stale_listing_excerpt(self):
+        from article_dates import should_preserve_official_title
+
+        stale_title = "أ" * 220
+        stale_summary = stale_title + " بقية النص"
+        self.assertTrue(
+            should_preserve_official_title(
+                "hespress_article_h1_or_metadata", stale_title, stale_summary
+            )
+        )
+
+    def test_does_not_preserve_when_no_official_title_was_saved(self):
+        from article_dates import should_preserve_official_title
+
+        stale_title = "أ" * 220
+        stale_summary = stale_title + " بقية النص"
+        self.assertFalse(should_preserve_official_title(None, stale_title, stale_summary))
+
 if __name__ == "__main__":
     unittest.main()
