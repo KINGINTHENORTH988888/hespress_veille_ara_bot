@@ -76,8 +76,6 @@ class ArticleDateExtractionTests(unittest.TestCase):
         )
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class ArticleTitleExtractionTests(unittest.TestCase):
@@ -123,3 +121,5 @@ class ArticleTitleExtractionTests(unittest.TestCase):
         self.assertFalse(
             is_suspicious_article_title("عنوان صحفي قصير", "ملخص مختلف للمقال")
         )
+if __name__ == "__main__":
+    unittest.main()
