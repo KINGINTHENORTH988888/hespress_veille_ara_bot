@@ -6,6 +6,8 @@ on:
       - main
     paths:
       - "article_dates.py"
+      - "hespress_ar_bot.py"
+      - "scripts/export_atlas.py"
       - "tests/**"
       - ".github/workflows/test-article-dates.yml"
   pull_request:
@@ -29,5 +31,7 @@ jobs:
           python-version: "3.11"
       - name: Install test dependencies
         run: pip install beautifulsoup4
-      - name: Run article date extraction tests
+      - name: Compile collector and archive scripts
+        run: python -m py_compile article_dates.py hespress_ar_bot.py scripts/export_atlas.py
+      - name: Run date and title extraction tests
         run: python -m unittest discover -s tests -v
