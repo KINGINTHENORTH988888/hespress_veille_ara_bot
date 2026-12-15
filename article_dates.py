@@ -173,6 +173,86 @@ def _extract_wordpress_api_date(url, timeout=8):
     return None
 
 
+
+def extract_article_title_from_html(raw_html):
+    """Extract the publisher's actual article headline, not listing-card body text."""
+    soup = BeautifulSoup(raw_html or "", "html.parser")
+
+    # Hespress article H1 is the primary source of the displayed headline.
+    for selector in (
+        "article h1", "main h1", "h1.entry-title", "h1.post-title",
+        "h1.article-title", "h1",
+    ):
+        for node in soup.select(selector):
+            title = re.sub(r"\s+", " ", node.get_text(" ", strip=True)).strip()
+            if len(title) >= 8:
+                return title
+
+    # Metadata and structured data are fallbacks if the visible H1 is absent.
+    for selector in (
+        'meta[property="og:title"]',
+        'meta[name="twitter:title"]',
+        'meta[name="title"]',
+    ):
+        node = soup.select_one(selector)
+        if node and node.get("content"):
+            title = re.sub(r"\s+", " ", node["content"]).strip()
+            if len(title) >= 8:
+                return title
+
+    def headlines(node):
+        found = []
+        if isinstance(node, dict):
+            if node.get("headline"):
+                found.append(node["headline"])
+            for value in node.values():
+                found.extend(headlines(value))
+        elif isinstance(node, list):
+            for value in node:
+                found.extend(headlines(value))
+        return found
+
+    for script in soup.select('script[type="application/ld+json"]'):
+        try:
+            payload = json.loads(script.string or script.get_text())
+        except (json.JSONDecodeError, TypeError):
+            continue
+        for candidate in headlines(payload):
+            title = re.sub(r"\s+", " ", str(candidate)).strip()
+            if len(title) >= 8:
+                return title
+    return None
+
+
+def is_suspicious_article_title(title, summary):
+    """Detect long listing excerpts copied into the title field."""
+    title = re.sub(r"\s+", " ", str(title or "")).strip()
+    summary = re.sub(r"\s+", " ", str(summary or "")).strip()
+    return len(title) >= 200 and bool(summary) and summary.startswith(title[:100])
+
+
+
+def should_preserve_official_title(existing_title_source, incoming_title, incoming_summary):
+    """Avoid replacing a repaired publisher headline with a stale listing excerpt."""
+    return bool(existing_title_source) and is_suspicious_article_title(
+        incoming_title, incoming_summary
+    )
+
+
+def extract_article_title(url, timeout=10):
+    """Fetch the official Hespress headline for a known Hespress article URL."""
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or parsed.hostname not in {"hespress.com", "www.hespress.com"}:
+        return None
+    try:
+        request = Request(url, headers=HEADERS)
+        with urlopen(request, timeout=timeout) as response:
+            raw_html = response.read(3_000_000).decode("utf-8", errors="replace")
+        return extract_article_title_from_html(raw_html)
+    except Exception:
+        return None
+
+
 def extract_published_at(url, timeout=10):
     try:
         request = Request(url, headers=HEADERS)
