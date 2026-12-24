@@ -2,6 +2,23 @@
   {
     "source": "Hespress",
     "language": "ar",
+    "heure": "08:41",
+    "axe": "SAHARA",
+    "mot_cle": "العيون",
+    "titre": "أزمة في حزب الاستقلال .. ولد الرشيد يجمد مهام مدير الديوان بمجلس المستشارين",
+    "resume": "كشفت مصادر خاصة لجريدة هسبريس الإلكترونية أن حزب الاستقلال يعيش على إيقاع أزمة صامتة، بسبب مجلس المستشارين الذي يترأسه محمد ولد الرشيد، حيث أقدم هذا",
+    "url": "https://www.hespress.com/%d8%a3%d8%b2%d9%85%d8%a9-%d9%81%d9%8a-%d8%ad%d8%b2%d8%a8-%d8%a7%d9%84%d8%a7%d8%b3%d8%aa%d9%82%d9%84%d8%a7%d9%84-%d9%88%d9%84%d8%af-%d8%a7%d9%84%d8%b1%d8%b4%d9%8a%d8%af-%d9%8a%d8%ac%d9%85%d8%af-1860171.html",
+    "date_published": "2026-12-23T08:40:00+00:00",
+    "date_published_source": "hespress_article_page",
+    "date_lookup_method": null,
+    "archived_at": "2026-12-24T07:41:55+00:00",
+    "title_lookup_attempted_at": "2026-12-24T07:41:55+00:00",
+    "title_lookup_version": "1",
+    "title_source": "hespress_article_h1_or_metadata"
+  },
+  {
+    "source": "Hespress",
+    "language": "ar",
     "heure": "02:08",
     "axe": "BUDGET",
     "mot_cle": "لقجع",
